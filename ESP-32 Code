@@ -1,1 +1,60 @@
+// --- CONFIGURACIÓN PARA HEADER ANALOG (IO2, IO4, IO35) ---
+const int PIN_GND   = 2;  // Pin '-' del KY-018 (GND)
+const int PIN_VCC   = 4;  // Pin '+' (centro) del KY-018 (3.3V)
+const int PIN_SENAL = 35; // Pin 'S' del KY-018 (Entrada analógica ADC1)
 
+const int NUM_MUESTRAS = 50;
+const unsigned long INTERVALO_MS = 500;
+
+float lecturaBase = 0;
+unsigned long tiempoAnterior = 0;
+
+float leerLuzPromedio() {
+  long suma = 0;
+  for (int i = 0; i < NUM_MUESTRAS; i++) {
+    suma += analogRead(PIN_SENAL);
+    delay(2);
+  }
+  return (float)suma / NUM_MUESTRAS;
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+
+  // Configurar alimentación (IO35 es solo entrada, no lleva pinMode)
+  pinMode(PIN_GND, OUTPUT);
+  digitalWrite(PIN_GND, LOW);  // 0V (GND)
+
+  pinMode(PIN_VCC, OUTPUT);
+  digitalWrite(PIN_VCC, HIGH); // 3.3V
+
+  analogReadResolution(12);
+
+  Serial.println("Calibrando lectura base... Mantenga el vidrio limpio.");
+  delay(1000);
+  lecturaBase = leerLuzPromedio();
+
+  Serial.println("Tiempo_s,Valor_ADC,Voltaje_V,Cambio_Porcentual");
+}
+
+void loop() {
+  unsigned long tiempoActual = millis();
+
+  if (tiempoActual - tiempoAnterior >= INTERVALO_MS) {
+    tiempoAnterior = millis();
+
+    float valorADC = leerLuzPromedio();
+    float voltaje = (valorADC / 4095.0) * 3.3;
+    float cambioPorcentual = ((valorADC - lecturaBase) / lecturaBase) * 100.0;
+    float tiempoSegundos = tiempoActual / 1000.0;
+
+    Serial.print(tiempoSegundos, 2);
+    Serial.print(",");
+    Serial.print(valorADC, 1);
+    Serial.print(",");
+    Serial.print(voltaje, 3);
+    Serial.print(",");
+    Serial.println(cambioPorcentual, 2);
+  }
+}
